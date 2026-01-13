@@ -139,6 +139,15 @@ public class ConfiguationvGeneratord : ISourceGenerator {
                 } else if (typeString is "float") {
                     var v = new ConfigurationDescriptionFloat(childName, child.Value<string>("description"), child.Value<float?>("default"), child.Value<bool>("required"));
                     result.Floats.Add(v);
+                } else if (typeString is "file") {
+                    var v = new ConfigurationDescriptionFile(childName, child.Value<string>("description"), child.Value<string?>("default"), child.Value<bool>("required"));
+                    result.Files.Add(v);
+                } else if (typeString is "directory") {
+                    var v = new ConfigurationDescriptionDirectory(childName, child.Value<string>("description"), child.Value<string?>("default"), child.Value<bool>("required"));
+                    result.Directories.Add(v);
+                } else if (typeString is "record") {
+                    var v = new ConfigurationDescriptionRecord(childName, child.Value<string>("description"), child.Value<bool>("required"));
+                    result.Records.Add(v);
                 } else {
                     throw new InvalidOperationException($"Unknown type {typeString}");
                 }
@@ -250,6 +259,16 @@ namespace {{namespaceName}}
                         WriteDescription(item.Description);
                     source.AppendLine($"{indentString}    decimal{(item.Required == false && !item.DefaultValue.HasValue ? "?" : "")} {ToPascalCase(item.Name)} {{get;}}");
                 }
+                foreach (var item in ns.Files) {
+                    if (item.Description != null)
+                        WriteDescription(item.Description);
+                    source.AppendLine($"{indentString}    System.IO.FileInfo{(item.Required == false && item.DefaultValue == null ? "?" : "")} {ToPascalCase(item.Name)} {{get;}}");
+                }
+                foreach (var item in ns.Directories) {
+                    if (item.Description != null)
+                        WriteDescription(item.Description);
+                    source.AppendLine($"{indentString}    System.IO.DirectoryInfo{(item.Required == false && item.DefaultValue == null ? "?" : "")} {ToPascalCase(item.Name)} {{get;}}");
+                }
                 foreach (var item in ns.Floats) {
                     if (item.Description != null)
                         WriteDescription(item.Description);
@@ -330,6 +349,12 @@ namespace {{namespaceName}}
             foreach (var item in ns.Decimals) {
                 WriteProperty(item.Name, "decimal", interfacePrefix, jsonPrefix, item.DefaultValue?.ToString(), item.Description, item.Required);
             }
+            foreach (var item in ns.Files) {
+                WriteProperty(item.Name, "file", interfacePrefix, jsonPrefix, item.DefaultValue?.ToString(), item.Description, item.Required);
+            }
+            foreach (var item in ns.Directories) {
+                WriteProperty(item.Name, "directory", interfacePrefix, jsonPrefix, item.DefaultValue?.ToString(), item.Description, item.Required);
+            }
         }
 
         static bool IsRequired(ConfigurationDescriptionNamespace ns) {
@@ -358,6 +383,14 @@ namespace {{namespaceName}}
                     return true;
             }
             foreach (var item in ns.Decimals) {
+                if (item.Required)
+                    return true;
+            }
+            foreach (var item in ns.Directories) {
+                if (item.Required)
+                    return true;
+            }
+            foreach (var item in ns.Files) {
                 if (item.Required)
                     return true;
             }
@@ -390,6 +423,8 @@ namespace {{namespaceName}}
                                             .Concat(ns.Longs.Where(x => x.Required).Select(x => x.Name))
                                             .Concat(ns.Floats.Where(x => x.Required).Select(x => x.Name))
                                             .Concat(ns.Decimals.Where(x => x.Required).Select(x => x.Name))
+                                            .Concat(ns.Files.Where(x => x.Required).Select(x => x.Name))
+                                            .Concat(ns.Directories.Where(x => x.Required).Select(x => x.Name))
                                             .Concat(ns.Namespaces.Where(IsRequired).Select(x => x.Name))
                                             .Select(x => $"\"{x}\"");
 
@@ -474,6 +509,32 @@ namespace {{namespaceName}}
                         WriteDescription(item.Description);
                     jsonSchema.AppendLine($"{indentString}        \"type\": \"number\",");
                     if (item.DefaultValue.HasValue)
+                        jsonSchema.AppendLine($"{indentString}        \"default\": {item.DefaultValue},");
+                    jsonSchema.AppendLine($"{indentString}    }}");
+                }
+                foreach (var item in ns.Files) {
+                    if (!isFirst) {
+                        jsonSchema.AppendLine($"{indentString},");
+                    }
+                    isFirst = false;
+                    jsonSchema.AppendLine($"{indentString}    \"{item.Name}\": {{");
+                    if (item.Description != null)
+                        WriteDescription(item.Description);
+                    jsonSchema.AppendLine($"{indentString}        \"type\": \"string\",");
+                    if (item.DefaultValue != null)
+                        jsonSchema.AppendLine($"{indentString}        \"default\": {item.DefaultValue},");
+                    jsonSchema.AppendLine($"{indentString}    }}");
+                }
+                foreach (var item in ns.Directories) {
+                    if (!isFirst) {
+                        jsonSchema.AppendLine($"{indentString},");
+                    }
+                    isFirst = false;
+                    jsonSchema.AppendLine($"{indentString}    \"{item.Name}\": {{");
+                    if (item.Description != null)
+                        WriteDescription(item.Description);
+                    jsonSchema.AppendLine($"{indentString}        \"type\": \"string\",");
+                    if (item.DefaultValue != null)
                         jsonSchema.AppendLine($"{indentString}        \"default\": {item.DefaultValue},");
                     jsonSchema.AppendLine($"{indentString}    }}");
                 }
@@ -634,6 +695,24 @@ namespace {{namespaceName}}
                 }
             }
 
+            foreach (var item in ns.Files) {
+                if (item.Required) {
+                    var currentPath = prefix.Length > 0 ? $"{prefix}:{item.Name}" : item.Name;
+                    source.AppendLine($"{indentString}if ({configurationVariable}.GetValue<string?>(\"{currentPath}\") == null) {{");
+                    source.AppendLine($"{indentString}    errors.Add((\"{currentPath}\", \"file\"));");
+                    source.AppendLine($"{indentString}}}");
+                }
+            }
+
+            foreach (var item in ns.Directories) {
+                if (item.Required) {
+                    var currentPath = prefix.Length > 0 ? $"{prefix}:{item.Name}" : item.Name;
+                    source.AppendLine($"{indentString}if ({configurationVariable}.GetValue<string?>(\"{currentPath}\") == null) {{");
+                    source.AppendLine($"{indentString}    errors.Add((\"{currentPath}\", \"directory\"));");
+                    source.AppendLine($"{indentString}}}");
+                }
+            }
+
         }
 
         source.AppendLine("} }");
@@ -727,6 +806,9 @@ file record ConfigurationDescriptionDouble(string Name, string? Description, dou
 file record ConfigurationDescriptionLong(string Name, string? Description, long? DefaultValue, bool Required);
 file record ConfigurationDescriptionDecimal(string Name, string? Description, decimal? DefaultValue, bool Required);
 file record ConfigurationDescriptionFloat(string Name, string? Description, float? DefaultValue, bool Required);
+file record ConfigurationDescriptionFile(string Name, string? Description, string? DefaultValue, bool Required);
+file record ConfigurationDescriptionDirectory(string Name, string? Description, string? DefaultValue, bool Required);
+file record ConfigurationDescriptionRecord(string Name, string? Description, bool Required);
 file record ConfigurationDescriptionNamespace(string? Name, string? Description) {
     public List<ConfigurationDescriptionNamespace> Namespaces { get; } = [];
     public List<ConfigurationDescriptionInt> Ints { get; } = [];
@@ -736,6 +818,9 @@ file record ConfigurationDescriptionNamespace(string? Name, string? Description)
     public List<ConfigurationDescriptionLong> Longs { get; } = [];
     public List<ConfigurationDescriptionDecimal> Decimals { get; } = [];
     public List<ConfigurationDescriptionFloat> Floats { get; } = [];
+    public List<ConfigurationDescriptionFile> Files { get; } = [];
+    public List<ConfigurationDescriptionDirectory> Directories { get; } = [];
+    public List<ConfigurationDescriptionRecord> Records { get; } = [];
 
 }
 

@@ -21,5 +21,16 @@
         "default": 8
       }
     }
+  },
+  "test-record":{
+    "type": "record",
+    "child":{
+      "type": "namespace",
+      "members": {
+        "foo":{
+          "type": "bool"
+        }
+      }
+    }
   }
 }

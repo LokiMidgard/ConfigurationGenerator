@@ -3,71 +3,81 @@
   "title": "List of object members",
   "description": "The list of members that will be generated for the Object",
   "type": "object",
-  
+
+  "definitions": {
+    "primitive": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": [
+            "string",
+            "int",
+            "long",
+            "double",
+            "decimal",
+            "float",
+            "bool",
+            "file",
+            "directory"
+          ]
+        },
+        "required": {
+          "type": "boolean",
+          "default": false
+        },
+        "default": {
+          "oneOf": [
+            { "type": "string" },
+            { "type": "number" },
+            { "type": "boolean" }
+          ]
+        },
+        "description": { "type": "string" }
+      },
+      "required": [ "type" ]
+    },
+
+    "namespace": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Defines a group of key values and/or other groups",
+          "enum": [ "namespace" ]
+        },
+        "description": { "type": "string" },
+        "members": { "$ref": "#" }
+      },
+      "required": [ "type", "members" ]
+    },
+
+    "record": {
+      "type": "object",
+      "properties": {
+        "type": {
+          "type": "string",
+          "description": "Defines an record that wraps a single child record or primitive",
+          "enum": [ "record" ]
+        },
+        "description": { "type": "string" },
+        "child": {
+          "oneOf": [
+            { "$ref": "#/definitions/primitive" },
+            { "$ref": "#/definitions/record" }
+            { "$ref": "#/definitions/namespace" }
+          ]
+        }
+      },
+      "required": [ "type", "child" ]
+    }
+  },
+
   "additionalProperties": {
     "oneOf": [
-      {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "enum": [
-              "string",
-              "int",
-              "long",
-              "double",
-              "decimal",
-              "float",
-              "bool"
-            ]
-          },
-          "required": {
-            "type": "boolean",
-            "default": false
-          },
-          "default": {
-            "oneOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "number"
-              },
-              {
-                "type": "boolean"
-              }
-            ]
-          },
-          "description": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "type"
-        ]
-      },
-      {
-        "type": "object",
-        "properties": {
-          "type": {
-            "type": "string",
-            "description": "Defines a group of key values and/or other groups",
-            "enum": [
-              "namespace"
-            ]
-          },
-          "description": {
-            "type": "string"
-          },
-          "members": {
-            "$ref": "#"
-          }
-        },
-        "required": [
-          "type",
-          "members"
-        ]
-      }
+      { "$ref": "#/definitions/primitive" },
+      { "$ref": "#/definitions/namespace" },
+      { "$ref": "#/definitions/record" }
     ]
   }
 }
